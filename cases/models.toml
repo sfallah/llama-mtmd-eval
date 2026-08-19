@@ -50,10 +50,11 @@ mmproj = "baidu/mmproj-unlimited-ocr-bf16.gguf"
 prompt = "document parsing."
 n_predict = 4096
 n_ctx = 16384
-# mirror the HF reference's no_repeat_ngram_size=35 / ngram_window=128
+# allowed length mirrors the HF reference's no_repeat_ngram_size=35; the window scans
+# the full context -- identical scores on healthy output, and long loops can't escape it
 dry = true
 dry_allowed_length = 35
-dry_penalty_last_n = 128
+dry_penalty_last_n = 16384
 strip_grounding = true
 [models.unlimited.hf]
 dir = "baidu/Unlimited-OCR"
