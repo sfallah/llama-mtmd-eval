@@ -3,6 +3,8 @@
 Subcommands:
   llama    run llama-mtmd-cli for selected cases, grade vs stored baselines (the
            regression gate; exits nonzero on any failure). Base env, no torch.
+  engine   the same gate for ocr-engine (github.com/sfallah/ocr-engine); models it
+           does not run yet are skipped.
   hf       run the HF reference model(s) to produce/refresh baselines. Needs the
            family's extra synced: `uv sync --extra hf-deepseek|hf-unlimited`.
   compare  run BOTH llama and HF for selected cases, side by side (needs an HF env).
@@ -37,14 +39,15 @@ def _filter_cases(all_cases, model_sel, case_sel):
     return picked
 
 
-def _load(args, *, need_hf: bool = False):
+def _load(args, *, need_hf: bool = False, need: tuple[str, ...] = ("llama_bin",)):
     overrides = {
         "llama_bin": getattr(args, "llama_bin", None),
+        "engine_bin": getattr(args, "engine_bin", None),
         "gguf_dir": getattr(args, "gguf_dir", None),
         "hf_dir": getattr(args, "hf_dir", None),
         "device": getattr(args, "device", None),
     }
-    cfg = load_config(Path(args.config) if args.config else None, overrides, need_hf=need_hf)
+    cfg = load_config(Path(args.config) if args.config else None, overrides, need_hf=need_hf, need=need)
     models = models_mod.load_models()
     all_cases = cases_mod.load_cases(known_models=set(models))
     picked = _filter_cases(all_cases, args.model, args.case)
@@ -65,8 +68,8 @@ def _preflight(spec, case, cfg, source) -> str:
     """Missing-file report for a case, before spending minutes running it."""
     paths = [("image", cfg.image(case.image)),
              ("ground-truth", cfg.ground_truth(case.ground_truth))]
-    if source == "llama":
-        paths += [("llama-bin", cfg.llama_bin),
+    if source in ("llama", "engine"):
+        paths += [("llama-bin", cfg.llama_bin) if source == "llama" else ("engine-bin", cfg.engine_bin),
                   ("model", cfg.gguf(spec.llama.gguf)),
                   ("mmproj", cfg.gguf(spec.llama.mmproj))]
     else:
@@ -111,6 +114,25 @@ def cmd_llama(args) -> int:
         spec = models[c.model]
         results.append(_run_case(spec, c, cfg, "llama",
                                  lambda: evaluate_llama(spec, c, cfg)))
+    _emit(results, args.format, args.out)
+    return 0 if report_mod.gate(results) else 1
+
+
+def cmd_engine(args) -> int:
+    from .evaluate import evaluate_engine
+    cfg, models, picked = _load(args, need=("engine_bin",))
+    results = []
+    for c in picked:
+        spec = models[c.model]
+        if spec.engine is None:
+            print(f"# skip engine {c.model} -- {c.label}: ocr-engine does not run {spec.label} yet",
+                  file=sys.stderr)
+            continue
+        print(f"# engine {c.model} -- {c.label} ({c.image})", file=sys.stderr)
+        results.append(_run_case(spec, c, cfg, "engine",
+                                 lambda: evaluate_engine(spec, c, cfg)))
+    if not results:
+        raise SystemExit("no selected case runs on ocr-engine")
     _emit(results, args.format, args.out)
     return 0 if report_mod.gate(results) else 1
 
@@ -175,6 +197,7 @@ def _add_common(p, *, device=False):
     p.add_argument("--case", default="all", help="filter by label/image substring, or all")
     p.add_argument("--config", default=None, help="path to config.toml")
     p.add_argument("--llama-bin", default=None)
+    p.add_argument("--engine-bin", default=None)
     p.add_argument("--gguf-dir", default=None)
     p.add_argument("--hf-dir", default=None)
     p.add_argument("--format", default="console", choices=["console", "md", "json"])
@@ -191,6 +214,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("llama", help="run llama.cpp, grade vs baselines (regression gate)")
     _add_common(p)
     p.set_defaults(func=cmd_llama, device=None)
+
+    p = sub.add_parser("engine", help="run ocr-engine, grade vs baselines (regression gate)")
+    _add_common(p)
+    p.set_defaults(func=cmd_engine, device=None)
 
     p = sub.add_parser("hf", help="run HF reference model(s)")
     _add_common(p, device=True)

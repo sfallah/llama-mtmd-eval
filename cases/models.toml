@@ -1,6 +1,8 @@
 # Model registry: one entry per family, carrying BOTH the llama.cpp side and the HF
 # reference side. gguf/mmproj are relative to gguf_dir; hf.dir is relative to hf_dir.
 # HF prompts carry the "<image>" placeholder the model.infer() expects.
+# An `engine` table marks a model ocr-engine runs (it uses the llama side's GGUFs and the
+# model's release settings); models without one are skipped by `mtmd-eval engine`.
 
 [models.v1]
 label = "DeepSeek-OCR"
@@ -11,6 +13,8 @@ mmproj = "deepseek-ai/mmproj-deepseek-ocr-bf16.gguf"
 prompt = "Free OCR."
 n_predict = 2048
 dry = false
+strip_grounding = false
+[models.v1.engine]
 strip_grounding = false
 [models.v1.hf]
 dir = "deepseek-ai/DeepSeek-OCR"
@@ -55,6 +59,8 @@ n_ctx = 16384
 dry = true
 dry_allowed_length = 35
 dry_penalty_last_n = 16384
+strip_grounding = true
+[models.unlimited.engine]
 strip_grounding = true
 [models.unlimited.hf]
 dir = "baidu/Unlimited-OCR"

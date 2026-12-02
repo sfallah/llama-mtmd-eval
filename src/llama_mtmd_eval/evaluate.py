@@ -14,7 +14,7 @@ class Result:
     model: str
     label: str
     image: str
-    source: str          # "llama" | "hf"
+    source: str          # "llama" | "engine" | "hf"
     cer: float
     chrf: float
     baseline_cer: float
@@ -63,6 +63,14 @@ def evaluate_llama(spec: ModelSpec, case: Case, cfg: Config) -> Result:
     s = score(raw, cfg.ground_truth(case.ground_truth).read_text(encoding="utf-8"),
               strip_grounding_markup=spec.llama.strip_grounding)
     return _result(case, spec, s, "llama", raw)
+
+
+def evaluate_engine(spec: ModelSpec, case: Case, cfg: Config) -> Result:
+    from .engine_runner import run_engine
+    raw = run_engine(spec, cfg.image(case.image), cfg)
+    s = score(raw, cfg.ground_truth(case.ground_truth).read_text(encoding="utf-8"),
+              strip_grounding_markup=spec.engine.strip_grounding)
+    return _result(case, spec, s, "engine", raw)
 
 
 def evaluate_hf(spec: ModelSpec, case: Case, cfg: Config, device: str = "auto") -> Result:

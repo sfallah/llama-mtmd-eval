@@ -26,6 +26,13 @@ class LlamaSpec:
 
 
 @dataclass(frozen=True)
+class EngineSpec:
+    """ocr-engine runs the GGUFs of the llama side with the model's release settings
+    (prompt, tiling, guard), which are the HF reference's."""
+    strip_grounding: bool = False
+
+
+@dataclass(frozen=True)
 class HFSpec:
     dir: str
     env: str              # "hf-deepseek" | "hf-unlimited" (which conflict-extra it needs)
@@ -45,6 +52,7 @@ class ModelSpec:
     family: str
     llama: LlamaSpec
     hf: HFSpec
+    engine: EngineSpec | None = None   # None: ocr-engine does not run this model yet
 
 
 def load_models(path: Path | None = None) -> dict[str, ModelSpec]:
@@ -59,5 +67,6 @@ def load_models(path: Path | None = None) -> dict[str, ModelSpec]:
             family=m["family"],
             llama=LlamaSpec(**m["llama"]),
             hf=HFSpec(**m["hf"]),
+            engine=EngineSpec(**m["engine"]) if "engine" in m else None,
         )
     return out

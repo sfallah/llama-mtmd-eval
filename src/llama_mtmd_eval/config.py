@@ -1,6 +1,6 @@
 """Runtime paths + device, resolved with precedence CLI > env > config.toml > defaults.
 
-External resources (the llama-mtmd-cli binary, the GGUF dir, the HF model dir) live
+External resources (the llama-mtmd-cli binary, the ocr-engine binary, the GGUF dir, the HF model dir) live
 outside this repo and differ per machine, so they are configured here. The bundled
 test data (images + ground truths) lives in the repo and is found relative to the
 project root.
@@ -29,6 +29,7 @@ def repo_data_file(path: Path) -> Path:
 
 _ENV = {
     "llama_bin": "MTMD_LLAMA_BIN",
+    "engine_bin": "MTMD_ENGINE_BIN",
     "gguf_dir": "MTMD_GGUF_DIR",
     "hf_dir": "MTMD_HF_DIR",
     "device": "MTMD_DEVICE",
@@ -37,9 +38,10 @@ _ENV = {
 
 @dataclass
 class Config:
-    llama_bin: Path
+    llama_bin: Path | None
     gguf_dir: Path
     hf_dir: Path | None = None   # only needed by the hf/compare commands
+    engine_bin: Path | None = None   # only needed by the engine command
     device: str = "auto"
 
     def gguf(self, rel: str) -> Path:
@@ -58,7 +60,7 @@ class Config:
 
 
 def load_config(config_path: Path | None = None, overrides: dict | None = None,
-                *, need_hf: bool = False) -> Config:
+                *, need_hf: bool = False, need: tuple[str, ...] = ("llama_bin",)) -> Config:
     """Merge defaults < config.toml < env vars < explicit overrides (CLI)."""
     values: dict[str, str] = {}
 
@@ -76,7 +78,7 @@ def load_config(config_path: Path | None = None, overrides: dict | None = None,
     if overrides:
         values.update({k: v for k, v in overrides.items() if v is not None})
 
-    required = ("llama_bin", "gguf_dir") + (("hf_dir",) if need_hf else ())
+    required = need + ("gguf_dir",) + (("hf_dir",) if need_hf else ())
     missing = [k for k in required if k not in values]
     if missing:
         raise SystemExit(
@@ -85,8 +87,9 @@ def load_config(config_path: Path | None = None, overrides: dict | None = None,
         )
 
     return Config(
-        llama_bin=Path(values["llama_bin"]).expanduser(),
+        llama_bin=Path(values["llama_bin"]).expanduser() if "llama_bin" in values else None,
         gguf_dir=Path(values["gguf_dir"]).expanduser(),
         hf_dir=Path(values["hf_dir"]).expanduser() if "hf_dir" in values else None,
         device=values.get("device", "auto"),
+        engine_bin=Path(values["engine_bin"]).expanduser() if "engine_bin" in values else None,
     )
