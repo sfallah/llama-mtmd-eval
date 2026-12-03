@@ -74,6 +74,11 @@ ground_truth = "test-1-ground-truth.txt"
 # Reference runs the release default R-SWA (infer()'s ring buffer, window 128);
 # llama.cpp matches it with LLAMA_SWA_TYPE_REFERENCE (PR #24975). Band is tight on
 # purpose: plain master runs full MHA (~0.21 on CUDA) and FAILS until R-SWA lands.
+# Fragile page: a one-step change of the input moves the cer by 0.01-0.06. llama.cpp
+# and ocr-engine don't get the same input here: mtmd adds a "\n" after the image (HF
+# has none) and decodes the JPEG with stb, HF and ocr-engine with libjpeg-turbo. So
+# compare the two only on equal inputs (Metal 2026-12-03: 0.1288-0.1886 engine,
+# 0.1481-0.1658 PR #24975 over the four prompt x decoder combinations).
 baseline = { cer = 0.1591, chrf = 77.48 }
 tol = { cer = 0.04, chrf = 5.0 }
 
