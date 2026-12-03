@@ -29,7 +29,8 @@ gguf = "deepseek-ai/deepseek-ocr-2-bf16.gguf"
 mmproj = "deepseek-ai/mmproj-deepseek-ocr-2-bf16.gguf"
 prompt = "Free OCR."
 n_predict = 2048
-# no guard: the v2 HF reference decodes unguarded; n_predict caps the run-on
+# no guard here, though the HF reference has one (infer() eval mode: no_repeat_ngram_size=35);
+# n_predict caps the run-on
 dry = false
 strip_grounding = false
 [models.v2.hf]
@@ -50,8 +51,9 @@ mmproj = "baidu/mmproj-unlimited-ocr-bf16.gguf"
 prompt = "document parsing."
 n_predict = 4096
 n_ctx = 16384
-# allowed length mirrors the HF reference's no_repeat_ngram_size=35; the window scans
-# the full context -- identical scores on healthy output, and long loops can't escape it
+# HF bans any 35-gram repeat within the last 128 tokens (prompt included). DRY is a soft
+# penalty on generated tokens only and starts one token later (allowed length 35 ~ 36-grams);
+# the window covers all of them -- identical scores on healthy output, and long loops can't escape it
 dry = true
 dry_allowed_length = 35
 dry_penalty_last_n = 16384
