@@ -112,8 +112,8 @@ label = "single-view scan"
 image = "test-1.jpeg"
 ground_truth = "test-1-ground-truth.txt"
 mode = "auto"
-# Fragile page: HF fp32 = engine f32 (both machines) 0.1490 / 78.60; engine f16 cache 0.1338 on
-# Metal (parts from fp32 at token 853, in made-up text), 0.1490 on CUDA.
+# Fragile page: HF fp32 = engine (f32 cache, its default for this model; both machines)
+# 0.1490 / 78.60.
 baseline = { cer = 0.1641, chrf = 77.61 }
 tol = { cer = 0.04, chrf = 5.0 }
 
