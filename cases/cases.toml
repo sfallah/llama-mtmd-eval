@@ -99,3 +99,49 @@ ground_truth = "paper-tables-ground-truth.txt"
 # WITHOUT #25614 (or an mmproj lacking clip.vision.preproc_max_tiles) FAILs here by design.
 baseline = { cer = 0.0000, chrf = 100.00 }
 tol = { cer = 0.012, chrf = 2.0 }
+
+# Unlimited-OCR-2 (ocr-engine only; llama.cpp cannot run it). The raw output is converted with the
+# authors' convert() before scoring. Baselines: HF release run on the Spark (bf16, crop_mode None,
+# n-grams of 35 within 128 tokens, page guard). The engine's ids equal HF's fp32 run, whose text
+# differs from the bf16 release only in a few digits on three pages (same scores). The two
+# document page sets of the M6 plan have no ground truth yet; ocr-engine's ctest checks their ids.
+
+[[cases]]
+model = "unlimited2"
+label = "single-view scan"
+image = "test-1.jpeg"
+ground_truth = "test-1-ground-truth.txt"
+mode = "auto"
+# Fragile page: HF fp32 = engine f32 (both machines) 0.1490 / 78.60; engine f16 cache 0.1338 on
+# Metal (parts from fp32 at token 853, in made-up text), 0.1490 on CUDA.
+baseline = { cer = 0.1641, chrf = 77.61 }
+tol = { cer = 0.04, chrf = 5.0 }
+
+[[cases]]
+model = "unlimited2"
+label = "multi-tile (dynamic resolution)"
+image = "test-1-positive.png"
+ground_truth = "test-1-ground-truth.txt"
+mode = "auto"
+baseline = { cer = 0.0051, chrf = 99.54 }
+tol = { cer = 0.03, chrf = 3.0 }
+
+[[cases]]
+model = "unlimited2"
+label = "dense tables (paper page)"
+image = "paper-tables.png"
+ground_truth = "paper-tables-ground-truth.txt"
+mode = "auto"
+# GT is Unlimited-OCR (v1)'s HF output; tight band as for v1, so garbled tables fail.
+baseline = { cer = 0.0211, chrf = 97.37 }
+tol = { cer = 0.012, chrf = 2.0 }
+
+[[cases]]
+model = "unlimited2"
+label = "webpage screenshot (tall)"
+image = "webpage-tall.png"
+ground_truth = "webpage-tall-ground-truth.txt"
+mode = "auto"
+# 16 tiles, the model's limit (v1 tiles this page more finely)
+baseline = { cer = 0.0800, chrf = 95.35 }
+tol = { cer = 0.03, chrf = 3.0 }

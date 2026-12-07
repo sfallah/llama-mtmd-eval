@@ -6,7 +6,7 @@ Subcommands:
   engine   the same gate for ocr-engine (github.com/sfallah/ocr-engine); models it
            does not run yet are skipped.
   hf       run the HF reference model(s) to produce/refresh baselines. Needs the
-           family's extra synced: `uv sync --extra hf-deepseek|hf-unlimited`.
+           family's extra synced: `uv sync --extra hf-deepseek|hf-unlimited|hf-unlimited2`.
   compare  run BOTH llama and HF for selected cases, side by side (needs an HF env).
   report   re-render a saved results json.
   score    ad-hoc: score an OCR text file against a ground-truth file.
@@ -66,12 +66,13 @@ def _emit(results, fmt, out):
 
 def _preflight(spec, case, cfg, source) -> str:
     """Missing-file report for a case, before spending minutes running it."""
-    paths = [("image", cfg.image(case.image)),
-             ("ground-truth", cfg.ground_truth(case.ground_truth))]
+    paths = [("image", cfg.image(i)) for i in case.images]
+    paths += [("ground-truth", cfg.ground_truth(case.ground_truth))]
     if source in ("llama", "engine"):
+        gguf, mmproj = spec.gguf_pair(source)
         paths += [("llama-bin", cfg.llama_bin) if source == "llama" else ("engine-bin", cfg.engine_bin),
-                  ("model", cfg.gguf(spec.llama.gguf)),
-                  ("mmproj", cfg.gguf(spec.llama.mmproj))]
+                  ("model", cfg.gguf(gguf)),
+                  ("mmproj", cfg.gguf(mmproj))]
     else:
         paths += [("hf-model", cfg.hf_model(spec.hf.dir))]
     missing = [f"{label} not found: {p}" for label, p in paths if not p.exists()]
@@ -110,8 +111,11 @@ def cmd_llama(args) -> int:
     cfg, models, picked = _load(args)
     results = []
     for c in picked:
-        print(f"# llama {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         spec = models[c.model]
+        if spec.llama is None or len(c.images) > 1:
+            print(f"# skip llama {c.model} -- {c.label}: llama.cpp does not run {spec.label}", file=sys.stderr)
+            continue
+        print(f"# llama {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         results.append(_run_case(spec, c, cfg, "llama",
                                  lambda: evaluate_llama(spec, c, cfg)))
     _emit(results, args.format, args.out)
@@ -166,8 +170,9 @@ def cmd_compare(args) -> int:
     for c in picked:
         print(f"# compare {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         spec = models[c.model]
-        results.append(_run_case(spec, c, cfg, "llama",
-                                 lambda: evaluate_llama(spec, c, cfg)))
+        if spec.llama is not None:
+            results.append(_run_case(spec, c, cfg, "llama",
+                                     lambda: evaluate_llama(spec, c, cfg)))
         if c in hf_runnable:
             results.append(_run_case(spec, c, cfg, "hf",
                                      lambda: evaluate_hf(spec, c, cfg, device=device)))
@@ -193,7 +198,7 @@ def cmd_score(args) -> int:
 
 
 def _add_common(p, *, device=False):
-    p.add_argument("--model", default="all", help="v1,v2,unlimited or all")
+    p.add_argument("--model", default="all", help="v1,v2,unlimited,unlimited2 or all")
     p.add_argument("--case", default="all", help="filter by label/image substring, or all")
     p.add_argument("--config", default=None, help="path to config.toml")
     p.add_argument("--llama-bin", default=None)

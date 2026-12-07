@@ -27,19 +27,21 @@ class LlamaSpec:
 
 @dataclass(frozen=True)
 class EngineSpec:
-    """ocr-engine runs the GGUFs of the llama side with the model's release settings
-    (prompt, tiling, guard), which are the HF reference's."""
+    """ocr-engine runs the GGUFs of the llama side, or its own when the model has no llama
+    side, with the model's release settings (prompt, tiling, guard), which are the HF reference's."""
     strip_grounding: bool = False
+    gguf: str | None = None
+    mmproj: str | None = None
 
 
 @dataclass(frozen=True)
 class HFSpec:
     dir: str
-    env: str              # "hf-deepseek" | "hf-unlimited" (which conflict-extra it needs)
+    env: str              # "hf-deepseek" | "hf-unlimited" | "hf-unlimited2" (which conflict-extra it needs)
     prompt: str
     base_size: int = 1024
     image_size: int = 640
-    crop_mode: bool = True
+    crop_mode: bool | None = True
     eval_mode: bool = True
     strip_grounding: bool = False
     infer_kwargs: dict = field(default_factory=dict)
@@ -50,9 +52,16 @@ class ModelSpec:
     key: str
     label: str
     family: str
-    llama: LlamaSpec
+    llama: LlamaSpec | None            # None: llama.cpp does not run this model
     hf: HFSpec
     engine: EngineSpec | None = None   # None: ocr-engine does not run this model yet
+    convert: str | None = None         # the raw output is converted before scoring: "unlimited-ocr-2"
+
+    def gguf_pair(self, source: str) -> tuple[str, str]:
+        e = self.engine
+        if source == "engine" and e and e.gguf:
+            return e.gguf, e.mmproj
+        return self.llama.gguf, self.llama.mmproj
 
 
 def load_models(path: Path | None = None) -> dict[str, ModelSpec]:
@@ -65,8 +74,9 @@ def load_models(path: Path | None = None) -> dict[str, ModelSpec]:
             key=key,
             label=m["label"],
             family=m["family"],
-            llama=LlamaSpec(**m["llama"]),
+            llama=LlamaSpec(**m["llama"]) if "llama" in m else None,
             hf=HFSpec(**m["hf"]),
             engine=EngineSpec(**m["engine"]) if "engine" in m else None,
+            convert=m.get("convert"),
         )
     return out

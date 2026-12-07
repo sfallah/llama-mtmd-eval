@@ -16,17 +16,14 @@ from .scoring import strip_grounding
 RUN_TIMEOUT = 300  # seconds
 
 
-def build_cmd(spec: ModelSpec, image: Path, cfg: Config) -> list[str]:
-    return [
-        str(cfg.engine_bin),
-        str(image),
-        "--lm", str(cfg.gguf(spec.llama.gguf)),
-        "--mmproj", str(cfg.gguf(spec.llama.mmproj)),
-    ]
+def build_cmd(spec: ModelSpec, images: list[Path], cfg: Config, mode: str | None = None) -> list[str]:
+    gguf, mmproj = spec.gguf_pair("engine")
+    cmd = [str(cfg.engine_bin), *map(str, images), "--lm", str(cfg.gguf(gguf)), "--mmproj", str(cfg.gguf(mmproj))]
+    return cmd + (["--mode", mode] if mode else [])
 
 
-def run_engine(spec: ModelSpec, image: Path, cfg: Config) -> str:
-    cmd = build_cmd(spec, image, cfg)
+def run_engine(spec: ModelSpec, images: list[Path], cfg: Config, mode: str | None = None) -> str:
+    cmd = build_cmd(spec, images, cfg, mode)
     try:
         result = subprocess.run(cmd, capture_output=True, text=False, timeout=RUN_TIMEOUT)
     except subprocess.TimeoutExpired as e:
@@ -35,7 +32,9 @@ def run_engine(spec: ModelSpec, image: Path, cfg: Config) -> str:
     if result.returncode != 0:
         stderr = result.stderr.decode("utf-8", errors="replace")
         raise RuntimeError(f"ocr-engine failed ({result.returncode})\n{stderr}")
-    output = result.stdout.decode("utf-8", errors="replace").strip()
+    output = result.stdout.decode("utf-8", errors="replace")
+    # the engine ends its output with a newline; Unlimited-OCR-2's own text is not stripped
+    output = output[:-1] if spec.convert and output.endswith("\n") else output.strip()
     visible = strip_grounding(output) if spec.engine.strip_grounding else output
     if not visible.strip():
         raise RuntimeError("ocr-engine produced no output on stdout"

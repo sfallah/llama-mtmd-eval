@@ -31,7 +31,8 @@ os.environ.setdefault("PYTORCH_JIT", "0")
 from .models import ModelSpec
 
 # transformers version -> which conflict-extra env is active.
-_ENV_BY_VERSION_PREFIX = {"4.46": "hf-deepseek", "4.57": "hf-unlimited"}
+_ENV_BY_VERSION_PREFIX = {"4.46": "hf-deepseek", "4.57": "hf-unlimited", "4.52": "hf-unlimited2"}
+_CROP_BY_MODE = {"auto": None, "gundam": True, "base": False}
 
 
 @dataclass
@@ -77,7 +78,7 @@ def _install_cpu_shim() -> None:
     torch.autocast = _cpu_autocast                   # type: ignore[assignment]
 
 
-def run_hf(spec: ModelSpec, model_dir: Path, image: Path, device: str = "auto") -> HFResult:
+def run_hf(spec: ModelSpec, model_dir: Path, images: list[Path], device: str = "auto", mode: str | None = None) -> HFResult:
     active = active_env()
     if spec.hf.env != active:
         raise SystemExit(
@@ -102,10 +103,17 @@ def run_hf(spec: ModelSpec, model_dir: Path, image: Path, device: str = "auto") 
     model = model.cuda() if dev == "cuda" else model.to("cpu")
 
     hf = spec.hf
+    kwargs = dict(hf.infer_kwargs)
+    if len(images) > 1:   # Unlimited-OCR-2: its release guard window for several pages
+        kwargs["ngram_window"] = kwargs.pop("ngram_window_pages", kwargs.get("ngram_window"))
+    else:
+        kwargs.pop("ngram_window_pages", None)
+    image_file = [str(i) for i in images] if len(images) > 1 else str(images[0])
     with tempfile.TemporaryDirectory() as out:  # infer() always mkdirs output_path
         text = model.infer(
-            tok, prompt=hf.prompt, image_file=str(image), output_path=out,
-            base_size=hf.base_size, image_size=hf.image_size, crop_mode=hf.crop_mode,
-            eval_mode=hf.eval_mode, **hf.infer_kwargs,
+            tok, prompt=hf.prompt, image_file=image_file, output_path=out,
+            base_size=hf.base_size, image_size=hf.image_size,
+            crop_mode=_CROP_BY_MODE[mode] if mode else hf.crop_mode,
+            eval_mode=hf.eval_mode, **kwargs,
         )
-    return HFResult(text=text.strip(), device=dev, approximate=(dev != "cuda"))
+    return HFResult(text=text if spec.convert else text.strip(), device=dev, approximate=(dev != "cuda"))

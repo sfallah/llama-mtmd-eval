@@ -76,3 +76,23 @@ crop_mode = true
 eval_mode = true
 strip_grounding = true
 infer_kwargs = { no_repeat_ngram_size = 35, ngram_window = 128 }
+
+# No llama table: llama.cpp cannot run this model (routed attention). Its raw output is layout
+# blocks; the authors' convert() (vendored) turns it into Markdown before scoring.
+[models.unlimited2]
+label = "Unlimited-OCR-2"
+family = "unlimited-ocr-2"
+convert = "unlimited-ocr-2"
+[models.unlimited2.engine]
+gguf = "baidu/unlimited-ocr-2-bf16.gguf"
+mmproj = "baidu/mmproj-unlimited-ocr-2-bf16.gguf"
+[models.unlimited2.hf]
+dir = "baidu/Unlimited-OCR-2"
+env = "hf-unlimited2"
+prompt = ""                   # infer() builds "<PAGE><image>" per page + "Multi page parsing."
+base_size = 1024
+image_size = 640
+eval_mode = true                # crop_mode: from each case's mode (auto = tiles for one page, base for several)
+# the release's evaluation settings: n-grams of 35 within 128 generated tokens, 1024 for several
+# pages; the page guard (20000 tokens a page) is infer()'s default
+infer_kwargs = { no_repeat_ngram_size = 35, ngram_window = 128, ngram_window_pages = 1024 }

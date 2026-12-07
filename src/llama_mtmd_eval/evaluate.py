@@ -59,23 +59,23 @@ def error_result(spec: ModelSpec, case: Case, source: str, message: str) -> Resu
 
 def evaluate_llama(spec: ModelSpec, case: Case, cfg: Config) -> Result:
     from .llama_runner import run_mtmd_cli
-    raw = run_mtmd_cli(spec, cfg.image(case.image), cfg, flash_attn=case.flash_attn)
+    raw = run_mtmd_cli(spec, cfg.image(case.images[0]), cfg, flash_attn=case.flash_attn)
     s = score(raw, cfg.ground_truth(case.ground_truth).read_text(encoding="utf-8"),
-              strip_grounding_markup=spec.llama.strip_grounding)
+              strip_grounding_markup=spec.llama.strip_grounding, convert=spec.convert)
     return _result(case, spec, s, "llama", raw)
 
 
 def evaluate_engine(spec: ModelSpec, case: Case, cfg: Config) -> Result:
     from .engine_runner import run_engine
-    raw = run_engine(spec, cfg.image(case.image), cfg)
+    raw = run_engine(spec, [cfg.image(i) for i in case.images], cfg, mode=case.mode)
     s = score(raw, cfg.ground_truth(case.ground_truth).read_text(encoding="utf-8"),
-              strip_grounding_markup=spec.engine.strip_grounding)
+              strip_grounding_markup=spec.engine.strip_grounding, convert=spec.convert)
     return _result(case, spec, s, "engine", raw)
 
 
 def evaluate_hf(spec: ModelSpec, case: Case, cfg: Config, device: str = "auto") -> Result:
     from .hf_runner import run_hf
-    hf = run_hf(spec, cfg.hf_model(spec.hf.dir), cfg.image(case.image), device=device)
+    hf = run_hf(spec, cfg.hf_model(spec.hf.dir), [cfg.image(i) for i in case.images], device=device, mode=case.mode)
     s = score(hf.text, cfg.ground_truth(case.ground_truth).read_text(encoding="utf-8"),
-              strip_grounding_markup=spec.hf.strip_grounding)
+              strip_grounding_markup=spec.hf.strip_grounding, convert=spec.convert)
     return _result(case, spec, s, "hf", hf.text, approximate=hf.approximate, device=hf.device)

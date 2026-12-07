@@ -63,9 +63,21 @@ def compute_chrf(expected: str, ocr_out: str) -> float:
     return CHRF().sentence_score(ocr_out, [expected]).score
 
 
-def score(raw_ocr: str, ground_truth: str, *, strip_grounding_markup: bool = False) -> Score:
-    """Full pipeline: optional grounding-strip -> normalize both -> align the OCR
-    span -> CER + chrF. Used identically for llama and HF outputs."""
+def convert_raw(raw_ocr: str, fmt: str | None) -> str:
+    """The model's raw output as its authors convert it for their own evaluation."""
+    if fmt is None:
+        return raw_ocr
+    if fmt == "unlimited-ocr-2":
+        from .vendor.process_unlimitedOCR2 import convert
+        return convert(raw_ocr)
+    raise ValueError(f"unknown output format {fmt!r}")
+
+
+def score(raw_ocr: str, ground_truth: str, *, strip_grounding_markup: bool = False,
+          convert: str | None = None) -> Score:
+    """Full pipeline: optional conversion and grounding-strip -> normalize both -> align
+    the OCR span -> CER + chrF. Used identically for llama, engine and HF outputs."""
+    raw_ocr = convert_raw(raw_ocr, convert)
     if strip_grounding_markup:
         raw_ocr = strip_grounding(raw_ocr)
     expected = normalize_text(ground_truth)
