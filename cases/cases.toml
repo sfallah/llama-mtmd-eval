@@ -147,7 +147,8 @@ tol = { cer = 0.03, chrf = 3.0 }
 
 # Documents of several pages: the model's own paper (Unlimited-OCR-2.pdf of the HF model folder, PyMuPDF at
 # 300 dpi). Ground truth from the paper's arXiv HTML, see tools/arxiv_html_to_ground_truth.py: no text for the
-# inside of figures, no list of references. Tolerances are a first proposal.
+# inside of figures, no list of references. whole_document: the output is scored from the ground truth's first
+# words to its last. Baselines: HF release run on the Spark. Tolerances are a first proposal.
 
 [[cases]]
 model = "unlimited2"
@@ -156,7 +157,7 @@ images = ["uocr2-paper-p01.png", "uocr2-paper-p02.png"]
 ground_truth = "uocr2-paper-pages-1-2-ground-truth.txt"
 mode = "gundam"
 whole_document = true
-baseline = { cer = 0.0665, chrf = 96.78 }
+baseline = { cer = 0.0340, chrf = 99.17 }
 tol = { cer = 0.03, chrf = 3.0 }
 
 [[cases]]
@@ -166,9 +167,9 @@ images = ["uocr2-paper-p01.png", "uocr2-paper-p02.png", "uocr2-paper-p03.png"]
 ground_truth = "uocr2-paper-pages-1-3-ground-truth.txt"
 mode = "auto"
 whole_document = true
-# HF fp32 = engine 0.0517 / 97.09: it writes the labels inside figure 1 as text, the bf16 release does not.
-baseline = { cer = 0.0241, chrf = 98.19 }
-tol = { cer = 0.04, chrf = 3.0 }
+# HF fp32 = engine 0.0285 / 98.65: it writes the labels inside figure 1 as text, the bf16 release does not.
+baseline = { cer = 0.0147, chrf = 98.92 }
+tol = { cer = 0.03, chrf = 3.0 }
 
 [[cases]]
 model = "unlimited2"
