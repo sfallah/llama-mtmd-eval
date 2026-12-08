@@ -23,6 +23,7 @@ class Case:
     flash_attn: bool = False
     provisional: bool = False   # baseline is a llama self-measurement, not an HF ref
     mode: str | None = None     # view mode, "auto" | "gundam" | "base"; None = the model's default
+    whole_document: bool = False   # the ground truth covers the document from start to end, not one span of a page
 
     @property
     def image(self) -> str:
@@ -57,6 +58,7 @@ def load_cases(path: Path | None = None, known_models: set[str] | None = None) -
             flash_attn=c.get("flash_attn", False),
             provisional=c.get("provisional", False),
             mode=c.get("mode"),
+            whole_document=c.get("whole_document", False),
         ))
     if known_models is not None:
         unknown = {c.model for c in cases} - known_models

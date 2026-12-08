@@ -155,6 +155,7 @@ label = "document, 2 pages with tiles"
 images = ["uocr2-paper-p01.png", "uocr2-paper-p02.png"]
 ground_truth = "uocr2-paper-pages-1-2-ground-truth.txt"
 mode = "gundam"
+whole_document = true
 baseline = { cer = 0.0665, chrf = 96.78 }
 tol = { cer = 0.03, chrf = 3.0 }
 
@@ -164,6 +165,7 @@ label = "document, 3 pages"
 images = ["uocr2-paper-p01.png", "uocr2-paper-p02.png", "uocr2-paper-p03.png"]
 ground_truth = "uocr2-paper-pages-1-3-ground-truth.txt"
 mode = "auto"
+whole_document = true
 # HF fp32 = engine 0.0517 / 97.09: it writes the labels inside figure 1 as text, the bf16 release does not.
 baseline = { cer = 0.0241, chrf = 98.19 }
 tol = { cer = 0.04, chrf = 3.0 }
@@ -176,6 +178,7 @@ images = ["uocr2-paper-p01.png", "uocr2-paper-p02.png", "uocr2-paper-p03.png", "
           "uocr2-paper-p11.png", "uocr2-paper-p12.png", "uocr2-paper-p13.png", "uocr2-paper-p14.png", "uocr2-paper-p15.png"]
 ground_truth = "uocr2-paper-pages-1-15-ground-truth.txt"
 mode = "auto"
+whole_document = true
 # The CER is high by construction: floats stand elsewhere in the HTML than on the pages, and the output keeps page
 # numbers and picture links. Slow to score (35k characters).
 baseline = { cer = 0.1907, chrf = 95.88 }

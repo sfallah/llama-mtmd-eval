@@ -1,6 +1,7 @@
 """Torch-free unit tests for the shared scoring pipeline."""
 from llama_mtmd_eval.scoring import (
     compute_cer,
+    align_ends,
     locally_align,
     normalize_text,
     score,
@@ -38,3 +39,12 @@ def test_score_strips_grounding_before_scoring():
     gt = "hello world"
     ocr = "<|det|>[[0,0,1,1]]<|/det|>hello world"
     assert score(ocr, gt, strip_grounding_markup=True).cer == 0.0
+
+
+def test_align_ends_keeps_surplus_inside_the_document():
+    words = [f"word{i}" for i in range(120)]
+    head, tail = " ".join(words[:60]), " ".join(words[60:])
+    gt = head + " " + tail
+    ocr = "COVER " + head + " page 1 [picture] page 2 [picture] " + tail + " REFERENCES and more"
+    assert align_ends(gt, ocr) == head + " page 1 [picture] page 2 [picture] " + tail
+    assert len(locally_align(gt, ocr)) == len(gt)   # the window drops the end

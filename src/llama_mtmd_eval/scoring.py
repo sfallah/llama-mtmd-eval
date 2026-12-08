@@ -51,6 +51,23 @@ def locally_align(expected: str, ocr_out: str) -> str:
     return ocr_out[alignment.dest_start:alignment.dest_end]
 
 
+def align_ends(expected: str, ocr_out: str, anchor: int = 200) -> str:
+    """Return `ocr_out` from where `expected` starts to where it ends.
+
+    For a ground truth of a whole document. The output between its two ends may be longer than
+    the ground truth (page numbers, picture links, text inside figures); `locally_align`'s window
+    of the ground truth's length would cut that surplus off the end of the document.
+    """
+    from rapidfuzz import fuzz
+    if len(expected) <= 2 * anchor:
+        return locally_align(expected, ocr_out)
+    head = fuzz.partial_ratio_alignment(expected[:anchor], ocr_out)
+    tail = fuzz.partial_ratio_alignment(expected[-anchor:], ocr_out)
+    if head is None or tail is None or tail.dest_end <= head.dest_start:
+        return ocr_out
+    return ocr_out[head.dest_start:tail.dest_end]
+
+
 def compute_cer(expected: str, ocr_out: str) -> float:
     """Character Error Rate (lower is better; 0 = perfect)."""
     import jiwer
@@ -74,7 +91,7 @@ def convert_raw(raw_ocr: str, fmt: str | None) -> str:
 
 
 def score(raw_ocr: str, ground_truth: str, *, strip_grounding_markup: bool = False,
-          convert: str | None = None) -> Score:
+          convert: str | None = None, whole_document: bool = False) -> Score:
     """Full pipeline: optional conversion and grounding-strip -> normalize both -> align
     the OCR span -> CER + chrF. Used identically for llama, engine and HF outputs."""
     raw_ocr = convert_raw(raw_ocr, convert)
@@ -82,6 +99,6 @@ def score(raw_ocr: str, ground_truth: str, *, strip_grounding_markup: bool = Fal
         raw_ocr = strip_grounding(raw_ocr)
     expected = normalize_text(ground_truth)
     ocr = normalize_text(raw_ocr)
-    aligned = locally_align(expected, ocr)
+    aligned = align_ends(expected, ocr) if whole_document else locally_align(expected, ocr)
     return Score(cer=compute_cer(expected, aligned), chrf=compute_chrf(expected, aligned),
                  aligned=aligned)
