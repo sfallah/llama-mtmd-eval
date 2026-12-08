@@ -1,6 +1,6 @@
 """Ground truth of the Unlimited-OCR-2 paper pages (data/images/uocr2-paper-p01..p15.png) from the paper's arXiv
 HTML (LaTeXML): text in the shape the model's converted output has. Markdown headings numbered as the PDF prints
-them, HTML tables, $ .. $ and $$ .. $$ math from the formulas' LaTeX, captions as plain lines. Pictures and the list
+them, HTML tables, $ .. $ and $$ .. $$ math from the formulas' LaTeX, captions as plain lines, the label lines of sub-figures. Pictures and the list
 of references are left out (the PDF typesets the references differently). The contents page is not in the HTML: its
 lines come from the PDF's text layer of page 2 (PyMuPDF `page.get_text()`).
 
@@ -101,6 +101,13 @@ try: block(art)
 except StopIteration: pass
 out = [x for x in out if x.strip() not in ('\\reportnumber', '001')]
 out = [re.sub(r"^((?:Figure|Table) \d+): ", r"\1 | ", x) for x in out]   # the PDF's caption separator
+# The label lines of the sub-figures are part of the pictures, so not in the HTML: from the PDF's text layer, in
+# reading order, before the caption. Legends and axes stay out.
+LABELS = {"Figure 1 | ": ["(a) R-SWA", "Visual token cost overload", "(b) SR-SWA", "Human-like selection of visual tokens"],
+          "Figure 6 | ": ["(a) Parsing accuracy", "(b) Decoding latency"]}
+for cap, lines in LABELS.items():
+    i = next(k for k, x in enumerate(out) if x.startswith(cap))
+    out[i:i] = lines
 # the contents page (page 2 of the PDF) is not in the HTML: its lines come from the PDF's text layer
 if len(sys.argv) > 3:
     toc = [l.strip() for l in re.sub(r"(\. )+\.?", "\n", open(sys.argv[3]).read()).split("\n") if l.strip()]
