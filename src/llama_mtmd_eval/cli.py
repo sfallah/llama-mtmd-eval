@@ -113,7 +113,8 @@ def cmd_llama(args) -> int:
     for c in picked:
         spec = models[c.model]
         if spec.llama is None or len(c.images) > 1:
-            print(f"# skip llama {c.model} -- {c.label}: llama.cpp does not run {spec.label}", file=sys.stderr)
+            why = f"does not run {spec.label}" if spec.llama is None else "takes one image"
+            print(f"# skip llama {c.model} -- {c.label}: llama.cpp {why}", file=sys.stderr)
             continue
         print(f"# llama {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         results.append(_run_case(spec, c, cfg, "llama",
@@ -170,7 +171,7 @@ def cmd_compare(args) -> int:
     for c in picked:
         print(f"# compare {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         spec = models[c.model]
-        if spec.llama is not None:
+        if spec.llama is not None and len(c.images) == 1:
             results.append(_run_case(spec, c, cfg, "llama",
                                      lambda: evaluate_llama(spec, c, cfg)))
         if c in hf_runnable:

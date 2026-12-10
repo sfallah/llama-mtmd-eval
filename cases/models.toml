@@ -67,7 +67,7 @@ strip_grounding = true
 [models.unlimited.engine]
 strip_grounding = true
 [models.unlimited.hf]
-dir = "baidu/Unlimited-OCR"
+dir = "baidu/Unlimited-OCR.main-17613a82"   # Hub main, pinned
 env = "hf-unlimited"
 prompt = "<image>document parsing."
 base_size = 1024
@@ -75,7 +75,12 @@ image_size = 640
 crop_mode = true
 eval_mode = true
 strip_grounding = true
-infer_kwargs = { no_repeat_ngram_size = 35, ngram_window = 128 }
+infer_kwargs = { no_repeat_ngram_size = 35, ngram_window = 128, ngram_window_pages = 1024 }
+# several pages: infer_multi() as the model card calls it, one 1024 view a page
+prompt_pages = "<image>Multi page parsing."
+# generation_config.json (in the repo since 8249d20b) makes transformers 4.57.1 ban 35-grams over the whole
+# sequence and count 32768 new tokens. The reference is the model card's rule: these keys keep their defaults.
+generation_config_unset = ["no_repeat_ngram_size", "max_new_tokens"]
 
 # No llama table: llama.cpp cannot run this model (routed attention). Its raw output is layout
 # blocks; the authors' convert() (vendored) turns it into Markdown before scoring.

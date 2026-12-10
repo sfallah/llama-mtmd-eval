@@ -45,6 +45,8 @@ class HFSpec:
     eval_mode: bool = True
     strip_grounding: bool = False
     infer_kwargs: dict = field(default_factory=dict)
+    prompt_pages: str | None = None   # Unlimited-OCR: several pages go through infer_multi() with this prompt
+    generation_config_unset: list = field(default_factory=list)   # keys of the model folder's generation config not applied
 
 
 @dataclass(frozen=True)

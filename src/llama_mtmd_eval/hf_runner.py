@@ -87,7 +87,7 @@ def run_hf(spec: ModelSpec, model_dir: Path, images: list[Path], device: str = "
         )
 
     import torch
-    from transformers import AutoModel, AutoTokenizer
+    from transformers import AutoModel, AutoTokenizer, GenerationConfig
 
     dev = _resolve_device(device)
     if dev != "cuda":
@@ -103,13 +103,19 @@ def run_hf(spec: ModelSpec, model_dir: Path, images: list[Path], device: str = "
     model = model.cuda() if dev == "cuda" else model.to("cpu")
 
     hf = spec.hf
+    for k in hf.generation_config_unset:
+        setattr(model.generation_config, k, getattr(GenerationConfig(), k))
     kwargs = dict(hf.infer_kwargs)
-    if len(images) > 1:   # Unlimited-OCR-2: its release guard window for several pages
+    if len(images) > 1:   # the release's guard window for several pages
         kwargs["ngram_window"] = kwargs.pop("ngram_window_pages", kwargs.get("ngram_window"))
     else:
         kwargs.pop("ngram_window_pages", None)
     image_file = [str(i) for i in images] if len(images) > 1 else str(images[0])
     with tempfile.TemporaryDirectory() as out:  # infer() always mkdirs output_path
+        if len(images) > 1 and hf.prompt_pages:
+            text = model.infer_multi(tok, prompt=hf.prompt_pages, image_files=image_file, output_path=out,
+                                     image_size=hf.base_size, **kwargs)[0]
+            return HFResult(text=text.strip(), device=dev, approximate=(dev != "cuda"))
         text = model.infer(
             tok, prompt=hf.prompt, image_file=image_file, output_path=out,
             base_size=hf.base_size, image_size=hf.image_size,

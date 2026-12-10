@@ -95,8 +95,8 @@ def score(raw_ocr: str, ground_truth: str, *, strip_grounding_markup: bool = Fal
     """Full pipeline: optional conversion and grounding-strip -> normalize both -> align
     the OCR span -> CER + chrF. Used identically for llama, engine and HF outputs."""
     raw_ocr = convert_raw(raw_ocr, convert)
-    if strip_grounding_markup:
-        raw_ocr = strip_grounding(raw_ocr)
+    if strip_grounding_markup:   # Unlimited-OCR's page markers go too
+        raw_ocr = strip_grounding(raw_ocr).replace("<PAGE>", "\n")
     expected = normalize_text(ground_truth)
     ocr = normalize_text(raw_ocr)
     aligned = align_ends(expected, ocr) if whole_document else locally_align(expected, ocr)
