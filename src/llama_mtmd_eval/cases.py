@@ -22,7 +22,7 @@ class Case:
     chrf_tol: float
     flash_attn: bool = False
     provisional: bool = False   # baseline is a llama self-measurement, not an HF ref
-    mode: str | None = None     # view mode, "auto" | "gundam" | "base"; None = the model's default
+    mode: str | None = None     # view mode, "auto" | "gundam" | "base", v1 also "tiny" | "small" | "large"; None = the model's default
     whole_document: bool = False   # the ground truth covers the document from start to end, not one span of a page
 
     @property

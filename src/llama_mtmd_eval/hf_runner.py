@@ -33,6 +33,9 @@ from .models import ModelSpec
 # transformers version -> which conflict-extra env is active.
 _ENV_BY_VERSION_PREFIX = {"4.46": "hf-deepseek", "4.57": "hf-unlimited", "4.52": "hf-unlimited2"}
 _CROP_BY_MODE = {"auto": None, "gundam": True, "base": False}
+# DeepSeek-OCR's view modes as its infer() takes them: (base_size, image_size, crop_mode)
+_DSOCR_MODES = {"tiny": (512, 512, False), "small": (640, 640, False), "base": (1024, 1024, False),
+                "large": (1280, 1280, False), "gundam": (1024, 640, True), "auto": (1024, 640, True)}
 
 
 @dataclass
@@ -116,10 +119,15 @@ def run_hf(spec: ModelSpec, model_dir: Path, images: list[Path], device: str = "
             text = model.infer_multi(tok, prompt=hf.prompt_pages, image_files=image_file, output_path=out,
                                      image_size=hf.base_size, **kwargs)[0]
             return HFResult(text=text.strip(), device=dev, approximate=(dev != "cuda"))
+        if mode in _DSOCR_MODES and spec.family == "deepseek-ocr":
+            base_size, image_size, crop_mode = _DSOCR_MODES[mode]
+        elif mode and mode not in _CROP_BY_MODE:
+            raise RuntimeError(f"{spec.label} has no {mode} mode")
+        else:
+            base_size, image_size, crop_mode = hf.base_size, hf.image_size, _CROP_BY_MODE[mode] if mode else hf.crop_mode
         text = model.infer(
             tok, prompt=hf.prompt, image_file=image_file, output_path=out,
-            base_size=hf.base_size, image_size=hf.image_size,
-            crop_mode=_CROP_BY_MODE[mode] if mode else hf.crop_mode,
+            base_size=base_size, image_size=image_size, crop_mode=crop_mode,
             eval_mode=hf.eval_mode, **kwargs,
         )
     return HFResult(text=text if spec.convert else text.strip(), device=dev, approximate=(dev != "cuda"))

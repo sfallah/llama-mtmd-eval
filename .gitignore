@@ -15,3 +15,7 @@ hf-deepseek.json
 hf-unlimited.json
 tmp-*
 
+
+# Editor and OS files
+.idea/
+.DS_Store

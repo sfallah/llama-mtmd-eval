@@ -106,19 +106,24 @@ def _split_by_hf_env(models, picked):
     return runnable, active
 
 
+_LLAMA_MODES = (None, "auto", "gundam")   # llama.cpp has no mode flag, it always tiles
+
+
 def cmd_llama(args) -> int:
     from .evaluate import evaluate_llama
     cfg, models, picked = _load(args)
     results = []
     for c in picked:
         spec = models[c.model]
-        if spec.llama is None or len(c.images) > 1:
-            why = f"does not run {spec.label}" if spec.llama is None else "takes one image"
+        if spec.llama is None or len(c.images) > 1 or c.mode not in _LLAMA_MODES:
+            why = f"does not run {spec.label}" if spec.llama is None else "takes one image" if len(c.images) > 1 else f"has no {c.mode} mode"
             print(f"# skip llama {c.model} -- {c.label}: llama.cpp {why}", file=sys.stderr)
             continue
         print(f"# llama {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         results.append(_run_case(spec, c, cfg, "llama",
                                  lambda: evaluate_llama(spec, c, cfg)))
+    if not results:
+        raise SystemExit("no selected case runs on llama.cpp")
     _emit(results, args.format, args.out)
     return 0 if report_mod.gate(results) else 1
 
@@ -171,7 +176,7 @@ def cmd_compare(args) -> int:
     for c in picked:
         print(f"# compare {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         spec = models[c.model]
-        if spec.llama is not None and len(c.images) == 1:
+        if spec.llama is not None and len(c.images) == 1 and c.mode in _LLAMA_MODES:
             results.append(_run_case(spec, c, cfg, "llama",
                                      lambda: evaluate_llama(spec, c, cfg)))
         if c in hf_runnable:
