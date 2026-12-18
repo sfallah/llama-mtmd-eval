@@ -4,7 +4,7 @@ HF reference side, loaded from cases/models.toml.
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .config import CASES_DIR, repo_data_file
@@ -64,6 +64,11 @@ class ModelSpec:
         if source == "engine" and e and e.gguf:
             return e.gguf, e.mmproj
         return self.llama.gguf, self.llama.mmproj
+
+    def for_quant(self, quant: str) -> "ModelSpec":
+        """ocr-engine with a quantized language model, <name>-<quant>.gguf beside the bf16 file."""
+        gguf, mmproj = self.gguf_pair("engine")
+        return replace(self, engine=replace(self.engine, gguf=gguf.replace("-bf16.gguf", f"-{quant}.gguf"), mmproj=mmproj))
 
 
 def load_models(path: Path | None = None) -> dict[str, ModelSpec]:

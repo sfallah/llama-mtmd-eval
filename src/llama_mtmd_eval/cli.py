@@ -138,6 +138,11 @@ def cmd_engine(args) -> int:
             print(f"# skip engine {c.model} -- {c.label}: ocr-engine does not run {spec.label} yet",
                   file=sys.stderr)
             continue
+        if args.quant:
+            if c.bf16_only:
+                print(f"# skip engine {c.model} -- {c.label}: bf16 only", file=sys.stderr)
+                continue
+            spec, c = spec.for_quant(args.quant), c.for_quant(args.quant)
         print(f"# engine {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         results.append(_run_case(spec, c, cfg, "engine",
                                  lambda: evaluate_engine(spec, c, cfg)))
@@ -228,6 +233,7 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("engine", help="run ocr-engine, grade vs baselines (regression gate)")
     _add_common(p)
+    p.add_argument("--quant", default=None, help="quantized language model instead of bf16, e.g. q4m: <name>-q4m.gguf")
     p.set_defaults(func=cmd_engine, device=None)
 
     p = sub.add_parser("hf", help="run HF reference model(s)")

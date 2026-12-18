@@ -4,7 +4,7 @@ tolerances), loaded from cases/cases.toml.
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .config import CASES_DIR, repo_data_file
@@ -24,6 +24,11 @@ class Case:
     provisional: bool = False   # baseline is a llama self-measurement, not an HF ref
     mode: str | None = None     # view mode, "auto" | "gundam" | "base", v1 also "tiny" | "small" | "large"; None = the model's default
     whole_document: bool = False   # the ground truth covers the document from start to end, not one span of a page
+    bf16_only: bool = False     # no measure for quantized weights, left out of `engine --quant`
+    quant_baseline: dict = field(default_factory=dict)   # e.g. {"q4m": {"cer": ..., "chrf": ...}} in place of `baseline`
+
+    def for_quant(self, quant: str) -> "Case":
+        return replace(self, **self.quant_baseline.get(quant, {}))
 
     @property
     def image(self) -> str:
@@ -59,6 +64,8 @@ def load_cases(path: Path | None = None, known_models: set[str] | None = None) -
             provisional=c.get("provisional", False),
             mode=c.get("mode"),
             whole_document=c.get("whole_document", False),
+            bf16_only=c.get("bf16_only", False),
+            quant_baseline=c.get("quant_baseline", {}),
         ))
     if known_models is not None:
         unknown = {c.model for c in cases} - known_models

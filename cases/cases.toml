@@ -2,12 +2,14 @@
 # regime: original shipped weights (bf16), the model's own infer() defaults, CUDA (GB10);
 # `tol` is how far llama.cpp may drift and still pass. image/ground_truth are filenames
 # under data/images and data/ground_truth.
+# `bf16_only` cases are left out of `mtmd-eval engine --quant`: the page is too fragile to judge quantized weights.
 
 [[cases]]
 model = "v1"
 label = "single-view scan"
 image = "test-1.jpeg"
 ground_truth = "test-1-ground-truth.txt"
+bf16_only = true
 # Fragile image: llama Metal (~0.32) sits ~0.04 above the CUDA HF ref; wide tol.
 baseline = { cer = 0.2811, chrf = 67.24 }
 tol = { cer = 0.06, chrf = 6.0 }
@@ -17,6 +19,7 @@ model = "v2"
 label = "single-view scan"
 image = "test-1.jpeg"
 ground_truth = "test-1-ground-truth.txt"
+bf16_only = true
 # v2 reads this small single view poorly (HF worse than llama here); wide band.
 baseline = { cer = 0.7727, chrf = 14.00 }
 tol = { cer = 0.12, chrf = 8.0 }
@@ -71,6 +74,7 @@ model = "unlimited"
 label = "single-view scan"
 image = "test-1.jpeg"
 ground_truth = "test-1-ground-truth.txt"
+bf16_only = true
 # Reference runs the release default R-SWA (infer()'s ring buffer, window 128);
 # llama.cpp matches it with LLAMA_SWA_TYPE_REFERENCE (PR #24975). Band is tight on
 # purpose: plain master runs full MHA (~0.21 on CUDA) and FAILS until R-SWA lands.
@@ -143,6 +147,7 @@ model = "unlimited2"
 label = "single-view scan"
 image = "test-1.jpeg"
 ground_truth = "test-1-ground-truth.txt"
+bf16_only = true
 mode = "auto"
 # Fragile page: HF fp32 = engine (f32 cache, its default for this model; both machines)
 # 0.1490 / 78.60.
@@ -256,3 +261,5 @@ ground_truth = "paper-tables-ground-truth.txt"
 mode = "large"
 baseline = { cer = 0.2423, chrf = 74.93 }
 tol = { cer = 0.03, chrf = 3.0 }
+# q4m is past the bf16 band here (same score on Metal and CUDA, 2026-12-18): its own baseline, same tol.
+quant_baseline.q4m = { cer = 0.2869, chrf = 71.77 }
