@@ -1,6 +1,8 @@
 # Model registry: one entry per family, carrying BOTH the llama.cpp side and the HF
 # reference side. gguf/mmproj are relative to gguf_dir; hf.dir is relative to hf_dir.
 # HF prompts carry the "<image>" placeholder the model.infer() expects.
+# An `engine` table marks a model ocr-engine runs (it uses the llama side's GGUFs and the
+# model's release settings); models without one are skipped by `mtmd-eval engine`.
 
 [models.v1]
 label = "DeepSeek-OCR"
@@ -11,6 +13,8 @@ mmproj = "deepseek-ai/mmproj-deepseek-ocr-bf16.gguf"
 prompt = "Free OCR."
 n_predict = 2048
 dry = false
+strip_grounding = false
+[models.v1.engine]
 strip_grounding = false
 [models.v1.hf]
 dir = "deepseek-ai/DeepSeek-OCR"
@@ -32,6 +36,8 @@ n_predict = 2048
 # no guard here, though the HF reference has one (infer() eval mode: no_repeat_ngram_size=35);
 # n_predict caps the run-on
 dry = false
+strip_grounding = false
+[models.v2.engine]
 strip_grounding = false
 [models.v2.hf]
 dir = "deepseek-ai/DeepSeek-OCR-2"
@@ -58,8 +64,10 @@ dry = true
 dry_allowed_length = 35
 dry_penalty_last_n = 16384
 strip_grounding = true
+[models.unlimited.engine]
+strip_grounding = true
 [models.unlimited.hf]
-dir = "baidu/Unlimited-OCR"
+dir = "baidu/Unlimited-OCR.main-17613a82"   # Hub main, pinned
 env = "hf-unlimited"
 prompt = "<image>document parsing."
 base_size = 1024
@@ -67,4 +75,29 @@ image_size = 640
 crop_mode = true
 eval_mode = true
 strip_grounding = true
-infer_kwargs = { no_repeat_ngram_size = 35, ngram_window = 128 }
+infer_kwargs = { no_repeat_ngram_size = 35, ngram_window = 128, ngram_window_pages = 1024 }
+# several pages: infer_multi() as the model card calls it, one 1024 view a page
+prompt_pages = "<image>Multi page parsing."
+# generation_config.json (in the repo since 8249d20b) makes transformers 4.57.1 ban 35-grams over the whole
+# sequence and count 32768 new tokens. The reference is the model card's rule: these keys keep their defaults.
+generation_config_unset = ["no_repeat_ngram_size", "max_new_tokens"]
+
+# No llama table: llama.cpp cannot run this model (routed attention). Its raw output is layout
+# blocks; the authors' convert() (vendored) turns it into Markdown before scoring.
+[models.unlimited2]
+label = "Unlimited-OCR-2"
+family = "unlimited-ocr-2"
+convert = "unlimited-ocr-2"
+[models.unlimited2.engine]
+gguf = "baidu/unlimited-ocr-2-bf16.gguf"
+mmproj = "baidu/mmproj-unlimited-ocr-2-bf16.gguf"
+[models.unlimited2.hf]
+dir = "baidu/Unlimited-OCR-2"
+env = "hf-unlimited2"
+prompt = ""                   # infer() builds "<PAGE><image>" per page + "Multi page parsing."
+base_size = 1024
+image_size = 640
+eval_mode = true                # crop_mode: from each case's mode (auto = tiles for one page, base for several)
+# the release's evaluation settings: n-grams of 35 within 128 generated tokens, 1024 for several
+# pages; the page guard (20000 tokens a page) is infer()'s default
+infer_kwargs = { no_repeat_ngram_size = 35, ngram_window = 128, ngram_window_pages = 1024 }

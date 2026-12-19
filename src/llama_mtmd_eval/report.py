@@ -6,21 +6,23 @@ import json
 from .evaluate import Result
 
 _COLS = ("model", "label", "source", "CER", "chrF", "baseline", "band", "verdict")
+GATED = ("llama", "engine")
 
 
 def gate(results: list[Result]) -> bool:
-    """The regression verdict: llama rows must all pass (HF rows are references).
+    """The regression verdict: llama and engine rows must all pass (HF rows are references).
     Used for both the rendered Overall line and the process exit code."""
-    gated = [r for r in results if r.source == "llama"]
+    gated = [r for r in results if r.source in GATED]
     return all(r.passed for r in gated)
 
 
 def _overall(results: list[Result]) -> str:
-    llama_rows = [r for r in results if r.source == "llama"]
-    if llama_rows:
-        passed = sum(r.passed for r in llama_rows)
-        line = f"Overall: {passed}/{len(llama_rows)} llama cases passed"
-        if len(llama_rows) != len(results):
+    gated_rows = [r for r in results if r.source in GATED]
+    if gated_rows:
+        passed = sum(r.passed for r in gated_rows)
+        sources = "/".join(sorted({r.source for r in gated_rows}))
+        line = f"Overall: {passed}/{len(gated_rows)} {sources} cases passed"
+        if len(gated_rows) != len(results):
             line += " (HF rows are references, not gated)"
         return line + ("" if gate(results) else "  -> FAIL")
     passed = sum(r.passed for r in results)

@@ -72,6 +72,22 @@ substring. The `hf`/`compare` commands skip models whose env isn't synced (print
 the exact `uv sync --extra …` to run) and error only if nothing is runnable. A case
 that fails to run becomes an ERROR row instead of aborting the remaining cases.
 
+## ocr-engine
+
+`mtmd-eval engine` is the same gate for [ocr-engine](https://github.com/sfallah/ocr-engine):
+same cases, scoring and bands, on the same GGUF files. The engine applies each model's release
+settings itself, so the run has no sampling options. It runs all four models.
+
+```bash
+uv run mtmd-eval engine --model all --engine-bin /path/to/ocr-engine/build/ocr
+```
+
+`engine_bin` can also go in `config.toml` or `MTMD_ENGINE_BIN`.
+
+`--quant q4m` runs the same cases with a quantized language model, `<name>-q4m.gguf` beside the bf16 file (made with
+`ocr-quantize`). The bands stay those of bf16, except where a case has its own `quant_baseline`. The `bf16_only` cases
+are skipped.
+
 ## Run on the Spark box (GB10, CUDA)
 
 ```

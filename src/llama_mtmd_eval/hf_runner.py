@@ -31,7 +31,11 @@ os.environ.setdefault("PYTORCH_JIT", "0")
 from .models import ModelSpec
 
 # transformers version -> which conflict-extra env is active.
-_ENV_BY_VERSION_PREFIX = {"4.46": "hf-deepseek", "4.57": "hf-unlimited"}
+_ENV_BY_VERSION_PREFIX = {"4.46": "hf-deepseek", "4.57": "hf-unlimited", "4.52": "hf-unlimited2"}
+_CROP_BY_MODE = {"auto": None, "gundam": True, "base": False}
+# DeepSeek-OCR's view modes as its infer() takes them: (base_size, image_size, crop_mode)
+_DSOCR_MODES = {"tiny": (512, 512, False), "small": (640, 640, False), "base": (1024, 1024, False),
+                "large": (1280, 1280, False), "gundam": (1024, 640, True), "auto": (1024, 640, True)}
 
 
 @dataclass
@@ -77,7 +81,7 @@ def _install_cpu_shim() -> None:
     torch.autocast = _cpu_autocast                   # type: ignore[assignment]
 
 
-def run_hf(spec: ModelSpec, model_dir: Path, image: Path, device: str = "auto") -> HFResult:
+def run_hf(spec: ModelSpec, model_dir: Path, images: list[Path], device: str = "auto", mode: str | None = None) -> HFResult:
     active = active_env()
     if spec.hf.env != active:
         raise SystemExit(
@@ -86,7 +90,7 @@ def run_hf(spec: ModelSpec, model_dir: Path, image: Path, device: str = "auto") 
         )
 
     import torch
-    from transformers import AutoModel, AutoTokenizer
+    from transformers import AutoModel, AutoTokenizer, GenerationConfig
 
     dev = _resolve_device(device)
     if dev != "cuda":
@@ -102,10 +106,28 @@ def run_hf(spec: ModelSpec, model_dir: Path, image: Path, device: str = "auto") 
     model = model.cuda() if dev == "cuda" else model.to("cpu")
 
     hf = spec.hf
+    for k in hf.generation_config_unset:
+        setattr(model.generation_config, k, getattr(GenerationConfig(), k))
+    kwargs = dict(hf.infer_kwargs)
+    if len(images) > 1:   # the release's guard window for several pages
+        kwargs["ngram_window"] = kwargs.pop("ngram_window_pages", kwargs.get("ngram_window"))
+    else:
+        kwargs.pop("ngram_window_pages", None)
+    image_file = [str(i) for i in images] if len(images) > 1 else str(images[0])
     with tempfile.TemporaryDirectory() as out:  # infer() always mkdirs output_path
+        if len(images) > 1 and hf.prompt_pages:
+            text = model.infer_multi(tok, prompt=hf.prompt_pages, image_files=image_file, output_path=out,
+                                     image_size=hf.base_size, **kwargs)[0]
+            return HFResult(text=text.strip(), device=dev, approximate=(dev != "cuda"))
+        if mode in _DSOCR_MODES and spec.family == "deepseek-ocr":
+            base_size, image_size, crop_mode = _DSOCR_MODES[mode]
+        elif mode and mode not in _CROP_BY_MODE:
+            raise RuntimeError(f"{spec.label} has no {mode} mode")
+        else:
+            base_size, image_size, crop_mode = hf.base_size, hf.image_size, _CROP_BY_MODE[mode] if mode else hf.crop_mode
         text = model.infer(
-            tok, prompt=hf.prompt, image_file=str(image), output_path=out,
-            base_size=hf.base_size, image_size=hf.image_size, crop_mode=hf.crop_mode,
-            eval_mode=hf.eval_mode, **hf.infer_kwargs,
+            tok, prompt=hf.prompt, image_file=image_file, output_path=out,
+            base_size=base_size, image_size=image_size, crop_mode=crop_mode,
+            eval_mode=hf.eval_mode, **kwargs,
         )
-    return HFResult(text=text.strip(), device=dev, approximate=(dev != "cuda"))
+    return HFResult(text=text if spec.convert else text.strip(), device=dev, approximate=(dev != "cuda"))

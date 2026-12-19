@@ -1,9 +1,13 @@
 # Copy to config.toml and edit for your machine. Every value can also be overridden
-# by an env var (MTMD_LLAMA_BIN, MTMD_GGUF_DIR, MTMD_HF_DIR, MTMD_DEVICE) or a CLI flag.
+# by an env var (MTMD_LLAMA_BIN, MTMD_ENGINE_BIN, MTMD_GGUF_DIR, MTMD_HF_DIR, MTMD_DEVICE) or a CLI flag.
 # CLI > env > config.toml > built-in defaults.
 
 # Path to the llama.cpp llama-mtmd-cli binary (built with your backend: Metal / CUDA).
 llama_bin = "/path/to/llama.cpp/build/bin/llama-mtmd-cli"
+
+# Path to the ocr-engine `ocr` binary (github.com/sfallah/ocr-engine). Only needed by the
+# `engine` command; it reads the same GGUF files as llama.cpp.
+engine_bin = "/path/to/ocr-engine/build/ocr"
 
 # Directory holding the GGUF models. models.toml gguf/mmproj paths are resolved against it.
 gguf_dir = "/path/to/gguf_models"

@@ -3,8 +3,10 @@
 Subcommands:
   llama    run llama-mtmd-cli for selected cases, grade vs stored baselines (the
            regression gate; exits nonzero on any failure). Base env, no torch.
+  engine   the same gate for ocr-engine (github.com/sfallah/ocr-engine); models it
+           does not run yet are skipped.
   hf       run the HF reference model(s) to produce/refresh baselines. Needs the
-           family's extra synced: `uv sync --extra hf-deepseek|hf-unlimited`.
+           family's extra synced: `uv sync --extra hf-deepseek|hf-unlimited|hf-unlimited2`.
   compare  run BOTH llama and HF for selected cases, side by side (needs an HF env).
   report   re-render a saved results json.
   score    ad-hoc: score an OCR text file against a ground-truth file.
@@ -37,14 +39,15 @@ def _filter_cases(all_cases, model_sel, case_sel):
     return picked
 
 
-def _load(args, *, need_hf: bool = False):
+def _load(args, *, need_hf: bool = False, need: tuple[str, ...] = ("llama_bin",)):
     overrides = {
         "llama_bin": getattr(args, "llama_bin", None),
+        "engine_bin": getattr(args, "engine_bin", None),
         "gguf_dir": getattr(args, "gguf_dir", None),
         "hf_dir": getattr(args, "hf_dir", None),
         "device": getattr(args, "device", None),
     }
-    cfg = load_config(Path(args.config) if args.config else None, overrides, need_hf=need_hf)
+    cfg = load_config(Path(args.config) if args.config else None, overrides, need_hf=need_hf, need=need)
     models = models_mod.load_models()
     all_cases = cases_mod.load_cases(known_models=set(models))
     picked = _filter_cases(all_cases, args.model, args.case)
@@ -63,12 +66,13 @@ def _emit(results, fmt, out):
 
 def _preflight(spec, case, cfg, source) -> str:
     """Missing-file report for a case, before spending minutes running it."""
-    paths = [("image", cfg.image(case.image)),
-             ("ground-truth", cfg.ground_truth(case.ground_truth))]
-    if source == "llama":
-        paths += [("llama-bin", cfg.llama_bin),
-                  ("model", cfg.gguf(spec.llama.gguf)),
-                  ("mmproj", cfg.gguf(spec.llama.mmproj))]
+    paths = [("image", cfg.image(i)) for i in case.images]
+    paths += [("ground-truth", cfg.ground_truth(case.ground_truth))]
+    if source in ("llama", "engine"):
+        gguf, mmproj = spec.gguf_pair(source)
+        paths += [("llama-bin", cfg.llama_bin) if source == "llama" else ("engine-bin", cfg.engine_bin),
+                  ("model", cfg.gguf(gguf)),
+                  ("mmproj", cfg.gguf(mmproj))]
     else:
         paths += [("hf-model", cfg.hf_model(spec.hf.dir))]
     missing = [f"{label} not found: {p}" for label, p in paths if not p.exists()]
@@ -102,15 +106,48 @@ def _split_by_hf_env(models, picked):
     return runnable, active
 
 
+_LLAMA_MODES = (None, "auto", "gundam")   # llama.cpp has no mode flag, it always tiles
+
+
 def cmd_llama(args) -> int:
     from .evaluate import evaluate_llama
     cfg, models, picked = _load(args)
     results = []
     for c in picked:
-        print(f"# llama {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         spec = models[c.model]
+        if spec.llama is None or len(c.images) > 1 or c.mode not in _LLAMA_MODES:
+            why = f"does not run {spec.label}" if spec.llama is None else "takes one image" if len(c.images) > 1 else f"has no {c.mode} mode"
+            print(f"# skip llama {c.model} -- {c.label}: llama.cpp {why}", file=sys.stderr)
+            continue
+        print(f"# llama {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         results.append(_run_case(spec, c, cfg, "llama",
                                  lambda: evaluate_llama(spec, c, cfg)))
+    if not results:
+        raise SystemExit("no selected case runs on llama.cpp")
+    _emit(results, args.format, args.out)
+    return 0 if report_mod.gate(results) else 1
+
+
+def cmd_engine(args) -> int:
+    from .evaluate import evaluate_engine
+    cfg, models, picked = _load(args, need=("engine_bin",))
+    results = []
+    for c in picked:
+        spec = models[c.model]
+        if spec.engine is None:
+            print(f"# skip engine {c.model} -- {c.label}: ocr-engine does not run {spec.label} yet",
+                  file=sys.stderr)
+            continue
+        if args.quant:
+            if c.bf16_only:
+                print(f"# skip engine {c.model} -- {c.label}: bf16 only", file=sys.stderr)
+                continue
+            spec, c = spec.for_quant(args.quant), c.for_quant(args.quant)
+        print(f"# engine {c.model} -- {c.label} ({c.image})", file=sys.stderr)
+        results.append(_run_case(spec, c, cfg, "engine",
+                                 lambda: evaluate_engine(spec, c, cfg)))
+    if not results:
+        raise SystemExit("no selected case runs on ocr-engine")
     _emit(results, args.format, args.out)
     return 0 if report_mod.gate(results) else 1
 
@@ -144,8 +181,9 @@ def cmd_compare(args) -> int:
     for c in picked:
         print(f"# compare {c.model} -- {c.label} ({c.image})", file=sys.stderr)
         spec = models[c.model]
-        results.append(_run_case(spec, c, cfg, "llama",
-                                 lambda: evaluate_llama(spec, c, cfg)))
+        if spec.llama is not None and len(c.images) == 1 and c.mode in _LLAMA_MODES:
+            results.append(_run_case(spec, c, cfg, "llama",
+                                     lambda: evaluate_llama(spec, c, cfg)))
         if c in hf_runnable:
             results.append(_run_case(spec, c, cfg, "hf",
                                      lambda: evaluate_hf(spec, c, cfg, device=device)))
@@ -171,10 +209,11 @@ def cmd_score(args) -> int:
 
 
 def _add_common(p, *, device=False):
-    p.add_argument("--model", default="all", help="v1,v2,unlimited or all")
+    p.add_argument("--model", default="all", help="v1,v2,unlimited,unlimited2 or all")
     p.add_argument("--case", default="all", help="filter by label/image substring, or all")
     p.add_argument("--config", default=None, help="path to config.toml")
     p.add_argument("--llama-bin", default=None)
+    p.add_argument("--engine-bin", default=None)
     p.add_argument("--gguf-dir", default=None)
     p.add_argument("--hf-dir", default=None)
     p.add_argument("--format", default="console", choices=["console", "md", "json"])
@@ -191,6 +230,11 @@ def main(argv=None) -> int:
     p = sub.add_parser("llama", help="run llama.cpp, grade vs baselines (regression gate)")
     _add_common(p)
     p.set_defaults(func=cmd_llama, device=None)
+
+    p = sub.add_parser("engine", help="run ocr-engine, grade vs baselines (regression gate)")
+    _add_common(p)
+    p.add_argument("--quant", default=None, help="quantized language model instead of bf16, e.g. q4m: <name>-q4m.gguf")
+    p.set_defaults(func=cmd_engine, device=None)
 
     p = sub.add_parser("hf", help="run HF reference model(s)")
     _add_common(p, device=True)
